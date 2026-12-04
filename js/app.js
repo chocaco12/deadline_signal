@@ -8,6 +8,7 @@ const errorSummary = document.querySelector('#error-summary');
 const changeNotice = document.querySelector('#change-notice');
 
 const HALF_HOUR = 30 * 60 * 1000;
+const MINUTE = 60 * 1000;
 const MAX_DAYS = 366;
 
 function daySerial(date) {
@@ -16,6 +17,19 @@ function daySerial(date) {
 
 function formatHours(units) {
   return `${units / 2}시간`;
+}
+
+function formatDuration(milliseconds) {
+  const minutes = Math.floor(milliseconds / MINUTE);
+  const hours = Math.floor(minutes / 60);
+  const remainder = minutes % 60;
+  if (!hours) return `${minutes}분`;
+  return remainder ? `${hours}시간 ${remainder}분` : `${hours}시간`;
+}
+
+function formatDifference(milliseconds) {
+  if (milliseconds === 0) return '0분';
+  return milliseconds < MINUTE ? '1분 미만' : formatDuration(milliseconds);
 }
 
 function setError(input, message) {
@@ -55,31 +69,33 @@ function halfHourUnits(value, zeroAllowed) {
   return Number.isSafeInteger(units) ? units : null;
 }
 
-function maxUnits(day, now, deadline) {
+function maxMilliseconds(day, now, deadline) {
   const nextDay = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1);
   const start = Math.max(day.getTime(), now.getTime());
   const end = Math.min(nextDay.getTime(), deadline.getTime());
-  return Math.max(0, Math.floor((end - start) / HALF_HOUR));
+  return Math.max(0, end - start);
 }
 
 function estimateAvailable(now, deadline, averageUnits) {
-  let available = 0;
+  let availableMilliseconds = 0;
   let days = 0;
   let cappedDays = 0;
   for (let offset = 0; offset < MAX_DAYS; offset++) {
     const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
     if (daySerial(day) > daySerial(deadline)) break;
-    const limit = maxUnits(day, now, deadline);
-    available += Math.min(averageUnits, limit);
-    if (limit < averageUnits) cappedDays++;
+    const limit = maxMilliseconds(day, now, deadline);
+    const averageMilliseconds = averageUnits * HALF_HOUR;
+    availableMilliseconds += Math.min(averageMilliseconds, limit);
+    if (limit < averageMilliseconds) cappedDays++;
     days++;
   }
-  return { available, days, cappedDays };
+  return { availableMilliseconds, days, cappedDays };
 }
 
 function showResult(task, needed, average, estimate) {
-  const available = estimate.available;
-  const signal = available < needed ? 'red' : 5 * available < 6 * needed ? 'yellow' : 'green';
+  const available = estimate.availableMilliseconds;
+  const neededMilliseconds = needed * HALF_HOUR;
+  const signal = available < neededMilliseconds ? 'red' : 5 * available < 6 * neededMilliseconds ? 'yellow' : 'green';
   const labels = { red: '🔴 시간 부족', yellow: '🟡 빠듯함', green: '🟢 여유 있음' };
   const guidance = {
     red: '지금 계획으로는 시간이 부족해요. 작업량을 줄이거나 이 과제에 쓸 시간을 더 확보해 보세요.',
@@ -89,12 +105,12 @@ function showResult(task, needed, average, estimate) {
   result.className = `result card ${signal}`;
   document.querySelector('#result-heading').textContent = `${task} 비교 결과`;
   document.querySelector('#signal-badge').textContent = labels[signal];
-  document.querySelector('#result-difference').textContent = available < needed
-    ? `${formatHours(needed - available)} 부족해요`
-    : `${formatHours(available - needed)} 여유가 있어요`;
+  document.querySelector('#result-difference').textContent = available < neededMilliseconds
+    ? `${formatDifference(neededMilliseconds - available)} 부족해요`
+    : `${formatDifference(available - neededMilliseconds)} 여유가 있어요`;
   document.querySelector('#result-task').textContent = `${task} · 기기 현지 시각 기준`;
   document.querySelector('#result-needed').textContent = formatHours(needed);
-  document.querySelector('#result-available').textContent = formatHours(available);
+  document.querySelector('#result-available').textContent = formatDuration(available);
   document.querySelector('#result-guidance').textContent = guidance[signal];
   document.querySelector('#result-basis').textContent = `하루 평균 ${formatHours(average)} × 오늘부터 마감일까지 ${estimate.days}일${estimate.cappedDays ? ` · ${estimate.cappedDays}일은 실제 남은 시간까지만 반영` : ''}`;
   result.hidden = false;
