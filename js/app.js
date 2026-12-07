@@ -228,11 +228,14 @@ function render() {
   toggleButton.disabled = task.runningStart === null && (remaining === 0 || task.progress === 100);
   undoButton.hidden = task.runningStart !== null || task.sessions.length === 0;
   dashboard.hidden = false;
+  signalResult.className = 'result card ' + result.signal;
   if (result.signal === 'unknown') {
-    signalResult.hidden = true;
+    for (const id of ['signal-badge', 'signal-difference', 'projected-needed', 'signal-guidance', 'signal-basis']) element(id).textContent = '';
+    element('signal-badge').hidden = true;
+    signalResult.hidden = false;
     return;
   }
-  signalResult.className = 'result card ' + result.signal;
+  element('signal-badge').hidden = false;
   if (element('signal-badge').textContent !== result.badge) element('signal-badge').textContent = result.badge;
   element('signal-difference').textContent = result.difference;
   element('projected-needed').textContent = result.projected;

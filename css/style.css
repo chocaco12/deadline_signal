@@ -42,3 +42,5 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .task-list strong{font-size:13px}
 .task-list span{margin-top:3px;color:#475569;font-size:11px}
 #capacity-form .secondary-button{margin-top:12px}
+.result.unknown .result-top,.result.unknown .signal-text,.result.unknown .result-basis,.result.unknown .result-disclaimer{display:none}
+.result.unknown .result-visual{justify-content:center}
