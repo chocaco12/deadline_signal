@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="과제 마감까지 남은 시간과 공부 기록·진행률을 함께 확인하세요.">
   <title>과제 신호등 | Deadline Signal</title>
-  <link rel="stylesheet" href="css/style.css?v=20261207-3">
-  <script src="js/app.js?v=20261207-6" defer></script>
+  <link rel="stylesheet" href="css/style.css?v=20261207-7">
+  <script src="js/app.js?v=20261207-7" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -16,19 +16,29 @@
       <header class="intro card">
         <p class="eyebrow">Deadline Signal</p>
         <h1>마감까지, 지금 어디쯤일까?</h1>
-        <p class="lead">남은 시간을 보고 공부를 기록하세요. 진행률이 쌓이면 현재 속도로 끝낼 수 있을지 추정해 줍니다.</p>
+        <p class="lead">여러 과제의 남은 시간과 진행 상황을 함께 보고, 공부 시간을 나누어 관리하세요.</p>
       </header>
+
+      <form id="capacity-form" class="card" novalidate>
+        <h2>하루 전체 공부 가능 시간</h2>
+        <p class="field-help">모든 과제를 합쳐 하루에 공부할 수 있는 시간을 한 번 설정하세요.</p>
+        <div class="field"><label for="total-hours">하루 전체 시간</label><div class="input-unit"><input id="total-hours" type="number" inputmode="decimal" min="0" max="24" step="0.5" placeholder="예: 3" aria-describedby="total-hours-error"><span aria-hidden="true">시간/일</span></div><p class="field-error" id="total-hours-error" hidden></p></div>
+        <button type="submit" class="secondary-button">전체 시간 저장</button>
+        <p id="capacity-summary" class="result-basis"></p>
+      </form>
+
+      <section class="card" aria-labelledby="task-list-heading"><div class="section-heading"><span class="step" aria-hidden="true">▦</span><div><h2 id="task-list-heading">내 과제 목록</h2><p>과제를 선택해 공부 기록과 신호를 확인하세요.</p></div></div><div id="task-list" class="task-list"></div><button type="button" id="add-task" class="secondary-button">새 과제 추가</button></section>
 
       <form id="signal-form" novalidate>
         <section class="card" aria-labelledby="task-heading">
-          <div class="section-heading"><span class="step" aria-hidden="true">▣</span><div><h2 id="task-heading">과제 설정</h2><p>필요한 시간을 미리 추측할 필요는 없어요.</p></div></div>
+          <div class="section-heading"><span class="step" aria-hidden="true">▣</span><div><h2 id="task-heading">새 과제 추가</h2><p>필요한 시간을 미리 추측할 필요는 없어요.</p></div></div>
           <div class="field-grid">
             <div class="field"><label for="task-name">과제명</label><input id="task-name" name="taskName" type="text" autocomplete="off" placeholder="예: 보고서 작성" aria-describedby="task-name-error"><p class="field-error" id="task-name-error" hidden></p></div>
             <div class="field"><label for="deadline">마감 날짜와 시각</label><input id="deadline" name="deadline" type="datetime-local" aria-describedby="deadline-help deadline-error"><p class="field-help" id="deadline-help">기기 현지 시각 기준이며 오늘부터 1년 이내로 입력하세요.</p><p class="field-error" id="deadline-error" hidden></p></div>
-            <div class="field"><label for="average-hours">하루 평균 공부 가능 시간</label><div class="input-unit"><input id="average-hours" name="averageHours" type="number" inputmode="decimal" min="0" max="24" step="0.5" placeholder="예: 2" aria-describedby="average-hours-help average-hours-error"><span aria-hidden="true">시간/일</span></div><p class="field-help" id="average-hours-help">이 과제에 쓸 수 있는 시간을 30분 단위로 한 번만 적으세요. 실제 기록은 시작·종료 버튼으로 남깁니다.</p><p class="field-error" id="average-hours-error" hidden></p></div>
+            <div class="field"><label for="average-hours">이 과제에 배정할 하루 시간</label><div class="input-unit"><input id="average-hours" name="averageHours" type="number" inputmode="decimal" min="0" max="24" step="0.5" placeholder="예: 2" aria-describedby="average-hours-help average-hours-error"><span aria-hidden="true">시간/일</span></div><p class="field-help" id="average-hours-help">전체 하루 시간을 과제별로 나누세요. 배정 합계는 전체 시간을 넘을 수 없습니다.</p><p class="field-error" id="average-hours-error" hidden></p></div>
           </div>
         </section>
-        <div class="actions"><p id="error-summary" class="error-summary" role="alert" hidden></p><p id="notice" class="change-notice" role="status" hidden></p><button type="submit" class="primary-button">과제 확인하기 <span aria-hidden="true">→</span></button><button type="button" id="clear-saved" class="secondary-button" hidden>저장된 과제와 기록 지우기</button></div>
+        <div class="actions"><p id="error-summary" class="error-summary" role="alert" hidden></p><p id="notice" class="change-notice" role="status" hidden></p><button type="submit" class="primary-button"><span id="save-task-label">과제 추가하기</span> <span aria-hidden="true">→</span></button><button type="button" id="clear-saved" class="secondary-button" hidden>선택한 과제와 기록 삭제</button></div>
       </form>
 
       <section id="dashboard" class="result card" aria-labelledby="result-heading" hidden>
