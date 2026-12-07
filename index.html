@@ -6,12 +6,13 @@
   <meta name="description" content="과제 마감까지 남은 시간과 공부 기록·진행률을 함께 확인하세요.">
   <title>과제 신호등 | Deadline Signal</title>
   <link rel="stylesheet" href="css/style.css?v=20261207-3">
-  <script src="js/app.js?v=20261207-4" defer></script>
+  <script src="js/app.js?v=20261207-6" defer></script>
 </head>
 <body>
   <div class="app-shell">
     <header class="app-bar"><span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i></span><strong>과제 신호등</strong><span class="brand-tag">MVP</span></header>
     <main class="layout">
+      <p id="app-error" class="error-summary" role="alert" hidden></p>
       <header class="intro card">
         <p class="eyebrow">Deadline Signal</p>
         <h1>마감까지, 지금 어디쯤일까?</h1>
@@ -35,7 +36,7 @@
         <div class="metric-grid"><div><span>마감까지 남은 실제 시간</span><strong id="countdown"></strong></div><div><span>계획상 남은 공부 가능 시간</span><strong id="available"></strong></div><div><span>지금까지 기록한 공부 시간</span><strong id="spent"></strong></div><div><span>현재 진행률</span><strong id="progress-display"></strong></div></div>
         <p id="availability-basis" class="result-basis"></p>
         <div class="study-controls"><h3>공부 시간 기록</h3><p id="timer-display" class="timer-display">00:00:00</p><button type="button" id="timer-toggle" class="primary-button">공부 시작</button><button type="button" id="undo-session" class="secondary-button" hidden>마지막 기록 취소</button><p class="field-help">시작 후 앱을 닫아도 시간은 계속 흐릅니다. 공부를 멈출 때 종료를 누르고, 깜빡했다면 마지막 기록을 취소하세요.</p></div>
-        <div class="progress-controls"><h3>과제 진행률 갱신</h3><label for="progress-input">현재 완료한 정도</label><div class="input-unit"><input id="progress-input" type="number" inputmode="numeric" min="0" max="100" step="1" value="0" aria-describedby="progress-help progress-error"><span aria-hidden="true">%</span></div><p id="progress-help" class="field-help">공부를 마친 뒤 스스로 확인한 진행률을 적으세요. 주관적인 값이라 결과도 추정입니다.</p><p class="field-error" id="progress-error" hidden></p><button type="button" id="save-progress" class="secondary-button">진행률 저장</button></div>
+        <div class="progress-controls"><h3>과제 진행률 갱신</h3><label for="progress-input">현재 완료한 정도</label><div class="input-unit"><input id="progress-input" type="number" inputmode="numeric" min="0" max="100" step="1" value="0" aria-describedby="progress-help progress-input-error"><span aria-hidden="true">%</span></div><p id="progress-help" class="field-help">공부를 마친 뒤 스스로 확인한 진행률을 적으세요. 주관적인 값이라 결과도 추정입니다.</p><p class="field-error" id="progress-input-error" hidden></p><button type="button" id="save-progress" class="secondary-button">진행률 저장</button></div>
       </section>
 
       <section id="signal-result" class="result card" aria-labelledby="signal-heading" hidden>
@@ -47,5 +48,21 @@
       <p class="footer-note">과제와 기록은 이 브라우저에만 저장됩니다. 서버로 전송되지 않으며 다른 기기와 동기화되지 않습니다. 앱을 닫은 뒤 푸시 알림은 아직 지원하지 않습니다.</p>
     </main>
   </div>
+  <script>
+    window.addEventListener('error', function (event) {
+      const message = document.getElementById('app-error');
+      if (message) {
+        message.textContent = '앱 실행 오류가 발생했어요: ' + (event.message || '스크립트를 불러오지 못했습니다.');
+        message.hidden = false;
+      }
+    });
+    document.addEventListener('DOMContentLoaded', function () {
+      if (!window.deadlineSignalReady) {
+        const message = document.getElementById('app-error');
+        message.textContent = '앱 기능을 불러오지 못했어요. 이 문구가 보이면 알려 주세요.';
+        message.hidden = false;
+      }
+    });
+  </script>
 </body>
 </html>

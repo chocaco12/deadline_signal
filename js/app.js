@@ -308,3 +308,4 @@ clearButton.addEventListener('click', () => {
 restore();
 setInterval(render, 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+window.deadlineSignalReady = true;
