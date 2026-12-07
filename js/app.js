@@ -148,7 +148,7 @@ function signalFor(item, now) {
   const sessions = sessionsUntil(item, now);
   const spent = durationInRange(sessions, 0, now);
   const estimate = scheduleAll(new Date(now)).get(item.id);
-  let signal = 'unknown', badge = '⚪ 판단 자료 부족', difference = '', projected = '', guidance = '', basis = '';
+  let signal = 'unknown', badge = '', difference = '', projected = '', guidance = '', basis = '';
   if (item.progress === 100) {
     signal = 'green';
     badge = '🟢 진행률 100%';
@@ -159,10 +159,7 @@ function signalFor(item, now) {
     badge = '🔴 마감 지남';
     guidance = '마감 시각이 지났습니다. 진행률과 제출 상태를 확인해 주세요.';
     basis = '현재 기기 시각과 입력한 마감을 비교했습니다.';
-  } else if (spent < MIN_EVIDENCE || item.progress <= 0) {
-    guidance = '15분 이상 공부를 기록하고 진행률을 갱신하면 현재 속도를 추정할 수 있어요.';
-    basis = '공부 시간 또는 진행률이 부족해 완료 가능성을 아직 판단하지 않습니다.';
-  } else {
+  } else if (spent >= MIN_EVIDENCE && item.progress > 0) {
     const remainingWork = spent * (100 - item.progress) / item.progress;
     signal = estimate.available < remainingWork ? 'red' : 5 * estimate.available < 6 * remainingWork ? 'yellow' : 'green';
     badge = { red: '🔴 현재 속도로는 부족', yellow: '🟡 여유가 적음', green: '🟢 현재 속도에 여유' }[signal];
@@ -193,7 +190,7 @@ function renderTaskList(now) {
   ordered.forEach((item, index) => {
     const button = taskList.children[index];
     const result = signalFor(item, now);
-    const label = item.taskName + ' · ' + result.badge + ' · 진행 ' + item.progress + '% · 마감까지 ' + formatCountdown(Math.max(0, result.deadline - now));
+    const label = item.taskName + (result.signal === 'unknown' ? '' : ' · ' + result.badge) + ' · 진행 ' + item.progress + '% · 마감까지 ' + formatCountdown(Math.max(0, result.deadline - now));
     if (button.textContent !== label) button.textContent = label;
     button.setAttribute('aria-current', item.id === selectedId ? 'true' : 'false');
   });
@@ -231,6 +228,10 @@ function render() {
   toggleButton.disabled = task.runningStart === null && (remaining === 0 || task.progress === 100);
   undoButton.hidden = task.runningStart !== null || task.sessions.length === 0;
   dashboard.hidden = false;
+  if (result.signal === 'unknown') {
+    signalResult.hidden = true;
+    return;
+  }
   signalResult.className = 'result card ' + result.signal;
   if (element('signal-badge').textContent !== result.badge) element('signal-badge').textContent = result.badge;
   element('signal-difference').textContent = result.difference;
@@ -408,7 +409,7 @@ saveProgressButton.addEventListener('click', () => {
   task.progress = progress;
   saveState();
   render();
-  showDashboardNotice('진행률 ' + progress + '%를 저장하고 신호를 다시 계산했어요.');
+  showDashboardNotice('진행률 ' + progress + '%를 저장했어요.' + (signalFor(task, Date.now()).signal === 'unknown' ? '' : ' 신호를 갱신했어요.'));
 });
 progressInput.addEventListener('input', () => setError(progressInput, ''));
 clearButton.addEventListener('click', () => {
