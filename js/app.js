@@ -53,6 +53,11 @@ function clearErrors() {
   errorSummary.hidden = true;
 }
 function showNotice(message) { notice.textContent = message; notice.hidden = false; }
+function showDashboardNotice(message) {
+  const target = element('dashboard-notice');
+  target.textContent = message;
+  target.hidden = false;
+}
 function validDeadline(value, now, allowPast = false) {
   if (!value) return { error: '마감 날짜와 시각을 입력해 주세요.' };
   const date = new Date(value);
@@ -206,12 +211,16 @@ function restore() {
   progressInput.value = String(task.progress);
   clearButton.hidden = false;
   render();
+  showDashboardNotice('저장된 과제를 불러왔어요. 남은 시간은 현재 시각으로 다시 계산했습니다.');
 }
 form.addEventListener('input', event => {
   if (event.target instanceof HTMLInputElement) {
     setError(event.target, '');
     errorSummary.hidden = true;
-    if (task) showNotice('설정을 바꿨다면 과제 확인하기를 눌러 반영해 주세요.');
+    if (task) {
+      element('dashboard-notice').hidden = true;
+      showNotice('설정을 바꿨다면 과제 확인하기를 눌러 반영해 주세요.');
+    }
   }
 });
 form.addEventListener('submit', event => {
@@ -236,9 +245,10 @@ form.addEventListener('submit', event => {
   const preserve = task && task.taskName === name;
   task = { taskName: name, deadline: deadlineInput.value, averageHours: average, progress: preserve ? task.progress : 0, sessions: preserve ? task.sessions : [], runningStart: preserve ? task.runningStart : null };
   progressInput.value = String(task.progress);
-  writeTask();
+  const saved = writeTask();
   notice.hidden = true;
   render();
+  showDashboardNotice(saved ? '과제 설정을 저장하고 현재 상황을 다시 계산했어요.' : '현재 상황을 계산했지만 이 브라우저에 저장하지 못했어요.');
   dashboard.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 toggleButton.addEventListener('click', () => {
@@ -256,6 +266,7 @@ toggleButton.addEventListener('click', () => {
   }
   writeTask();
   render();
+  showDashboardNotice(task.runningStart === null ? '공부 시간을 저장했어요. 진행률도 갱신해 주세요.' : '공부 시간 기록을 시작했어요. 끝나면 공부 종료를 누르세요.');
 });
 undoButton.addEventListener('click', () => {
   if (!task || task.runningStart !== null || !task.sessions.length) return;
@@ -263,6 +274,7 @@ undoButton.addEventListener('click', () => {
   writeTask();
   showNotice('마지막 공부 기록을 취소했어요.');
   render();
+  showDashboardNotice('마지막 공부 기록을 취소했어요.');
 });
 saveProgressButton.addEventListener('click', () => {
   if (!task) return;
@@ -277,6 +289,7 @@ saveProgressButton.addEventListener('click', () => {
   writeTask();
   showNotice('진행률을 저장했어요.');
   render();
+  showDashboardNotice('진행률 ' + progress + '%를 저장하고 신호를 다시 계산했어요.');
 });
 progressInput.addEventListener('input', () => setError(progressInput, ''));
 clearButton.addEventListener('click', () => {
@@ -288,6 +301,7 @@ clearButton.addEventListener('click', () => {
   clearErrors();
   dashboard.hidden = true;
   signalResult.hidden = true;
+  element('dashboard-notice').hidden = true;
   clearButton.hidden = true;
   showNotice('저장된 과제와 기록을 지웠어요.');
 });

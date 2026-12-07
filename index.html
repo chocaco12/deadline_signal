@@ -6,7 +6,7 @@
   <meta name="description" content="과제 마감까지 남은 시간과 공부 기록·진행률을 함께 확인하세요.">
   <title>과제 신호등 | Deadline Signal</title>
   <link rel="stylesheet" href="css/style.css?v=20261207-3">
-  <script src="js/app.js?v=20261207-3" defer></script>
+  <script src="js/app.js?v=20261207-4" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -31,7 +31,7 @@
       </form>
 
       <section id="dashboard" class="result card" aria-labelledby="result-heading" hidden>
-        <p class="eyebrow">현재 상황</p><h2 id="result-heading"></h2><p id="urgency" class="urgency"></p>
+        <p class="eyebrow">현재 상황</p><h2 id="result-heading"></h2><p id="dashboard-notice" class="change-notice" role="status" hidden></p><p id="urgency" class="urgency"></p>
         <div class="metric-grid"><div><span>마감까지 남은 실제 시간</span><strong id="countdown"></strong></div><div><span>계획상 남은 공부 가능 시간</span><strong id="available"></strong></div><div><span>지금까지 기록한 공부 시간</span><strong id="spent"></strong></div><div><span>현재 진행률</span><strong id="progress-display"></strong></div></div>
         <p id="availability-basis" class="result-basis"></p>
         <div class="study-controls"><h3>공부 시간 기록</h3><p id="timer-display" class="timer-display">00:00:00</p><button type="button" id="timer-toggle" class="primary-button">공부 시작</button><button type="button" id="undo-session" class="secondary-button" hidden>마지막 기록 취소</button><p class="field-help">시작 후 앱을 닫아도 시간은 계속 흐릅니다. 공부를 멈출 때 종료를 누르고, 깜빡했다면 마지막 기록을 취소하세요.</p></div>
