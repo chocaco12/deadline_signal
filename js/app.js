@@ -364,6 +364,7 @@ form.addEventListener('submit', event => {
     editingId = added.id;
   }
   task = tasks.find(item => item.id === selectedId);
+  showForm(task);
   progressInput.value = String(task.progress);
   const saved = saveState();
   notice.hidden = true;
