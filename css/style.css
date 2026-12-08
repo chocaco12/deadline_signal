@@ -18,3 +18,20 @@
 .result-basis{margin-top:9px;padding:9px 10px;border-radius:9px;background:#f8fafc;color:#475569;font-size:11px}
 .result-refresh{margin-top:8px;color:#475569;font-size:11px}
 [hidden]{display:none!important}@media(max-width:360px){.layout{padding-inline:12px}.card{padding:14px}.result-visual{gap:9px;padding:9px}.result-numbers div{padding:7px}.result-numbers strong{font-size:15px}}
+
+h3{margin:0 0 8px;font-size:14px}
+.metric-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
+.metric-grid>div{min-width:0;padding:12px;border:1px solid #e2e8f0;border-radius:12px;background:#f8fafc}
+.metric-grid span,.metric-grid strong{display:block}
+.metric-grid span{color:#64748b;font-size:10px}
+.metric-grid strong{margin-top:5px;font-size:17px;letter-spacing:-.03em;overflow-wrap:anywhere}
+.urgency{margin-top:8px;color:#475569;font-size:12px}
+.study-controls,.progress-controls{margin-top:18px;padding-top:16px;border-top:1px solid #e2e8f0}
+.timer-display{margin:4px 0 12px;font-variant-numeric:tabular-nums;font-size:28px;font-weight:800;letter-spacing:.03em}
+.progress-controls label{display:block;margin-bottom:6px;color:#334155;font-size:12px;font-weight:700}
+.progress-controls .input-unit{margin-bottom:7px}
+.signal-text{min-width:0}
+.signal-text strong{display:block;font-size:13px}
+.signal-text p{margin-top:5px;color:#475569;font-size:11px}
+.result.unknown .signal-badge{background:#f1f5f9;color:#334155}
+button:disabled{opacity:.55;cursor:not-allowed}
