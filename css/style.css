@@ -35,3 +35,12 @@ h3{margin:0 0 8px;font-size:14px}
 .signal-text p{margin-top:5px;color:#475569;font-size:11px}
 .result.unknown .signal-badge{background:#f1f5f9;color:#334155}
 button:disabled{opacity:.55;cursor:not-allowed}
+.task-list{display:grid;gap:8px}
+.task-list button{width:100%;padding:12px;text-align:left;border:1px solid #cbd5e1;border-radius:11px;background:#fff;color:#0f172a;cursor:pointer}
+.task-list button[aria-current=true]{border:2px solid #1d4ed8;background:#eff6ff}
+.task-list strong,.task-list span{display:block}
+.task-list strong{font-size:13px}
+.task-list span{margin-top:3px;color:#475569;font-size:11px}
+#capacity-form .secondary-button{margin-top:12px}
+.result.unknown .result-top,.result.unknown .signal-text,.result.unknown .result-basis,.result.unknown .result-disclaimer{display:none}
+.result.unknown .result-visual{justify-content:center}

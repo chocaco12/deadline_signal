@@ -1,7 +1,9 @@
 const form = document.querySelector('#signal-form');
+const capacityForm = document.querySelector('#capacity-form');
 const taskInput = document.querySelector('#task-name');
 const deadlineInput = document.querySelector('#deadline');
 const averageInput = document.querySelector('#average-hours');
+const totalInput = document.querySelector('#total-hours');
 const progressInput = document.querySelector('#progress-input');
 const dashboard = document.querySelector('#dashboard');
 const signalResult = document.querySelector('#signal-result');
@@ -11,14 +13,21 @@ const clearButton = document.querySelector('#clear-saved');
 const toggleButton = document.querySelector('#timer-toggle');
 const undoButton = document.querySelector('#undo-session');
 const saveProgressButton = document.querySelector('#save-progress');
+const addButton = document.querySelector('#add-task');
+const taskList = document.querySelector('#task-list');
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 const MAX_DAYS = 366;
 const MIN_EVIDENCE = 15 * MINUTE;
-const STORAGE_KEY = 'deadline-signal:task:v2';
-const OLD_STORAGE_KEY = 'deadline-signal:task:v1';
+const STORAGE_KEY = 'deadline-signal:tasks:v3';
+const OLD_TASK_KEY = 'deadline-signal:task:v2';
+const OLDEST_TASK_KEY = 'deadline-signal:task:v1';
+let tasks = [];
+let totalHours = null;
+let selectedId = null;
+let editingId = null;
 let task = null;
 
 function element(id) { return document.getElementById(id); }
@@ -49,7 +58,7 @@ function setError(input, message) {
   target.hidden = !message;
 }
 function clearErrors() {
-  [taskInput, deadlineInput, averageInput, progressInput].forEach(input => setError(input, ''));
+  [taskInput, deadlineInput, averageInput, progressInput, totalInput].forEach(input => setError(input, ''));
   errorSummary.hidden = true;
 }
 function showNotice(message) { notice.textContent = message; notice.hidden = false; }
@@ -66,24 +75,27 @@ function validDeadline(value, now, allowPast = false) {
   if (!allowPast && daySerial(date) - daySerial(now) >= MAX_DAYS) return { error: '마감은 오늘부터 1년 이내로 입력해 주세요.' };
   return { date };
 }
-function validAverage(value) {
+function validHours(value) {
   if (value === '') return null;
   const number = Number(value);
   return Number.isFinite(number) && number >= 0 && number <= 24 && Number.isSafeInteger(number * 2) ? number : null;
 }
-function writeTask() {
+function newId() { return 'task-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9); }
+function allocatedHours(exceptId = null) {
+  return tasks.reduce((sum, item) => sum + (item.id === exceptId ? 0 : item.averageHours), 0);
+}
+function saveState() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(task));
-    clearButton.hidden = false;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ totalHours, tasks, selectedId }));
     return true;
   } catch {
     showNotice('이 브라우저에 저장할 수 없어요. 새로고침하면 기록이 사라질 수 있습니다.');
     return false;
   }
 }
-function sessionsUntil(now) {
-  const sessions = task.sessions.slice();
-  if (task.runningStart !== null) sessions.push({ start: task.runningStart, end: now });
+function sessionsUntil(item, now) {
+  const sessions = item.sessions.slice();
+  if (item.runningStart !== null) sessions.push({ start: item.runningStart, end: now });
   return sessions;
 }
 function durationInRange(sessions, start, end) {
@@ -93,34 +105,51 @@ function durationInRange(sessions, start, end) {
     return sum + Math.max(0, right - left);
   }, 0);
 }
-function estimateAvailable(now, deadline, averageHours, sessions) {
-  if (now >= deadline) return { available: 0, days: 0, todaySpent: 0 };
-  const averageMs = averageHours * HOUR;
+function scheduleAll(now) {
+  const nowMs = now.getTime();
+  const ordered = tasks.slice().sort((a, b) => new Date(a.deadline) - new Date(b.deadline));
+  const result = new Map(ordered.map(item => {
+    const deadline = new Date(item.deadline);
+    return [item.id, { available: 0, days: deadline > now ? daySerial(deadline) - daySerial(now) + 1 : 0, todaySpent: 0 }];
+  }));
   const todayStart = localDayStart(now).getTime();
-  const todayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
-  const todaySpent = durationInRange(sessions, todayStart, Math.min(now, todayEnd));
-  let available = 0;
-  let days = 0;
+  const todaySpent = new Map();
+  let spentAllToday = 0;
+  for (const item of ordered) {
+    const spent = durationInRange(sessionsUntil(item, nowMs), todayStart, nowMs);
+    todaySpent.set(item.id, spent);
+    result.get(item.id).todaySpent = spent;
+    spentAllToday += spent;
+  }
+  const lastDeadline = Math.max(0, ...ordered.map(item => new Date(item.deadline).getTime()));
   for (let offset = 0; offset < MAX_DAYS; offset++) {
     const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
-    if (daySerial(day) > daySerial(deadline)) break;
-    const start = Math.max(day.getTime(), now.getTime());
-    const end = Math.min(new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime(), deadline.getTime());
-    const budget = offset === 0 ? Math.max(0, averageMs - todaySpent) : averageMs;
-    available += Math.min(budget, Math.max(0, end - start));
-    days++;
+    if (day.getTime() > lastDeadline) break;
+    const nextDay = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1);
+    let cursor = Math.max(nowMs, day.getTime());
+    let remainingDay = Math.min(
+      Math.max(0, (totalHours || 0) * HOUR - (offset === 0 ? spentAllToday : 0)),
+      Math.max(0, nextDay.getTime() - cursor)
+    );
+    for (const item of ordered) {
+      if (item.progress === 100 || remainingDay <= 0) continue;
+      const deadline = new Date(item.deadline).getTime();
+      const assigned = Math.max(0, item.averageHours * HOUR - (offset === 0 ? todaySpent.get(item.id) : 0));
+      const amount = Math.min(assigned, remainingDay, Math.max(0, deadline - cursor));
+      result.get(item.id).available += amount;
+      cursor += amount;
+      remainingDay -= amount;
+    }
   }
-  return { available, days, todaySpent };
+  return result;
 }
-function updateSignal(now, available, totalSpent, deadline) {
-  const progress = task.progress;
-  let signal = 'unknown';
-  let badge = '⚪ 판단 자료 부족';
-  let difference = '';
-  let projected = '';
-  let guidance = '';
-  let basis = '';
-  if (progress === 100) {
+function signalFor(item, now) {
+  const deadline = new Date(item.deadline).getTime();
+  const sessions = sessionsUntil(item, now);
+  const spent = durationInRange(sessions, 0, now);
+  const estimate = scheduleAll(new Date(now)).get(item.id);
+  let signal = 'unknown', badge = '', difference = '', projected = '', guidance = '', basis = '';
+  if (item.progress === 100) {
     signal = 'green';
     badge = '🟢 진행률 100%';
     guidance = '완료로 표시했습니다. 실제 제출 여부는 직접 확인해 주세요.';
@@ -130,149 +159,244 @@ function updateSignal(now, available, totalSpent, deadline) {
     badge = '🔴 마감 지남';
     guidance = '마감 시각이 지났습니다. 진행률과 제출 상태를 확인해 주세요.';
     basis = '현재 기기 시각과 입력한 마감을 비교했습니다.';
-  } else if (totalSpent < MIN_EVIDENCE || progress <= 0) {
-    guidance = '15분 이상 공부를 기록하고 진행률을 갱신하면 현재 속도를 추정할 수 있어요.';
-    basis = '공부 시간 또는 진행률이 부족해 완료 가능성을 아직 판단하지 않습니다.';
-  } else {
-    const remainingWork = totalSpent * (100 - progress) / progress;
-    signal = available < remainingWork ? 'red' : 5 * available < 6 * remainingWork ? 'yellow' : 'green';
+  } else if (spent >= MIN_EVIDENCE && item.progress > 0) {
+    const remainingWork = spent * (100 - item.progress) / item.progress;
+    signal = estimate.available < remainingWork ? 'red' : 5 * estimate.available < 6 * remainingWork ? 'yellow' : 'green';
     badge = { red: '🔴 현재 속도로는 부족', yellow: '🟡 여유가 적음', green: '🟢 현재 속도에 여유' }[signal];
-    difference = available < remainingWork
-      ? formatDuration(remainingWork - available) + ' 부족 예상'
-      : formatDuration(available - remainingWork) + ' 여유 예상';
+    difference = estimate.available < remainingWork
+      ? formatDuration(remainingWork - estimate.available) + ' 부족 예상'
+      : formatDuration(estimate.available - remainingWork) + ' 여유 예상';
     projected = '같은 속도라면 추가로 약 ' + formatDuration(remainingWork) + ' 필요';
     guidance = { red: '남은 공부 가능 시간을 늘리거나 작업 범위를 조정해 보세요.', yellow: '가능해 보이지만 일정 변화에 취약해요.', green: '현재 관측 속도를 유지하면 여유가 있어요.' }[signal];
-    basis = '기록 ' + formatDuration(totalSpent) + '에 진행률 ' + progress + '% → 추가 시간 추정 = 기록 시간 × (100 − 진행률) ÷ 진행률. 기록이 적거나 진행률 판단이 틀리면 크게 달라질 수 있어요.';
+    basis = '기록 ' + formatDuration(spent) + '에 진행률 ' + item.progress + '% → 추가 시간 추정 = 기록 시간 × (100 − 진행률) ÷ 진행률. 기록이 적거나 진행률 판단이 틀리면 크게 달라질 수 있어요.';
   }
-  signalResult.className = 'result card ' + signal;
-  if (element('signal-badge').textContent !== badge) element('signal-badge').textContent = badge;
-  element('signal-difference').textContent = difference;
-  element('projected-needed').textContent = projected;
-  element('signal-guidance').textContent = guidance;
-  element('signal-basis').textContent = basis;
-  signalResult.hidden = false;
+  return { signal, badge, difference, projected, guidance, basis, spent, estimate, deadline };
+}
+function renderTaskList(now) {
+  const ordered = tasks.slice().sort((a, b) => new Date(a.deadline) - new Date(b.deadline));
+  const ids = ordered.map(item => item.id).join('|');
+  if (taskList.dataset.ids !== ids) {
+    taskList.replaceChildren();
+    ordered.forEach(item => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.taskId = item.id;
+      button.addEventListener('click', () => selectTask(item.id));
+      taskList.appendChild(button);
+    });
+    taskList.dataset.ids = ids;
+  }
+  if (!ordered.length) taskList.textContent = '아직 저장한 과제가 없어요.';
+  ordered.forEach((item, index) => {
+    const button = taskList.children[index];
+    const result = signalFor(item, now);
+    const label = item.taskName + (result.signal === 'unknown' ? '' : ' · ' + result.badge) + ' · 진행 ' + item.progress + '% · 마감까지 ' + formatCountdown(Math.max(0, result.deadline - now));
+    if (button.textContent !== label) button.textContent = label;
+    button.setAttribute('aria-current', item.id === selectedId ? 'true' : 'false');
+  });
 }
 function render() {
-  if (!task) return;
   const now = Date.now();
-  const deadline = new Date(task.deadline).getTime();
-  if (task.runningStart !== null && now >= deadline) {
-    if (deadline > task.runningStart) task.sessions.push({ start: task.runningStart, end: deadline });
-    task.runningStart = null;
-    writeTask();
-    showNotice('마감 시각이 지나 공부 시간 기록을 멈췄어요.');
+  for (const item of tasks) {
+    const deadline = new Date(item.deadline).getTime();
+    if (item.runningStart !== null && now >= deadline) {
+      if (deadline > item.runningStart) item.sessions.push({ start: item.runningStart, end: deadline });
+      item.runningStart = null;
+      saveState();
+      if (item.id === selectedId) showNotice('마감 시각이 지나 공부 시간 기록을 멈췄어요.');
+    }
   }
-  const sessions = sessionsUntil(now);
-  const totalSpent = durationInRange(sessions, 0, now);
-  const estimate = estimateAvailable(new Date(now), new Date(deadline), task.averageHours, sessions);
-  const remaining = Math.max(0, deadline - now);
+  const allocated = allocatedHours();
+  element('capacity-summary').textContent = totalHours === null
+    ? '먼저 하루 전체 공부 가능 시간을 설정하세요.'
+    : '전체 ' + formatHours(totalHours) + ' 중 ' + formatHours(allocated) + ' 배정 · ' + formatHours(Math.max(0, totalHours - allocated)) + ' 남음';
+  renderTaskList(now);
+  task = tasks.find(item => item.id === selectedId) || null;
+  clearButton.hidden = !task;
+  if (!task) { dashboard.hidden = true; signalResult.hidden = true; return; }
+  const result = signalFor(task, now);
+  const remaining = Math.max(0, result.deadline - now);
   element('result-heading').textContent = task.taskName;
   element('countdown').textContent = formatCountdown(remaining);
-  element('available').textContent = formatDuration(estimate.available);
-  element('spent').textContent = formatDuration(totalSpent);
+  element('available').textContent = formatDuration(result.estimate.available);
+  element('spent').textContent = formatDuration(result.spent);
   element('progress-display').textContent = task.progress + '%';
-  element('availability-basis').textContent = '하루 평균 ' + formatHours(task.averageHours) + ' × 남은 ' + estimate.days + '일. 오늘 기록한 ' + formatDuration(estimate.todaySpent) + '은 오늘 몫에서 제외했어요.';
+  element('availability-basis').textContent = '이 과제 배정 ' + formatHours(task.averageHours) + ' × 남은 ' + result.estimate.days + '일. 오늘 이 과제에 쓴 ' + formatDuration(result.estimate.todaySpent) + '과 전체 하루 시간의 남은 몫을 반영했어요.';
   element('urgency').textContent = remaining === 0 ? '마감 시각이 지났어요.' : remaining <= DAY ? '마감까지 24시간 이내예요.' : '마감까지 남은 시간을 실시간으로 보여줘요.';
   element('timer-display').textContent = formatCountdown(task.runningStart === null ? 0 : now - task.runningStart);
   toggleButton.textContent = task.runningStart === null ? '공부 시작' : '공부 종료';
   toggleButton.disabled = task.runningStart === null && (remaining === 0 || task.progress === 100);
   undoButton.hidden = task.runningStart !== null || task.sessions.length === 0;
   dashboard.hidden = false;
-  updateSignal(now, estimate.available, totalSpent, deadline);
+  signalResult.className = 'result card ' + result.signal;
+  if (result.signal === 'unknown') {
+    for (const id of ['signal-badge', 'signal-difference', 'projected-needed', 'signal-guidance', 'signal-basis']) element(id).textContent = '';
+    element('signal-badge').hidden = true;
+    signalResult.hidden = false;
+    return;
+  }
+  element('signal-badge').hidden = false;
+  if (element('signal-badge').textContent !== result.badge) element('signal-badge').textContent = result.badge;
+  element('signal-difference').textContent = result.difference;
+  element('projected-needed').textContent = result.projected;
+  element('signal-guidance').textContent = result.guidance;
+  element('signal-basis').textContent = result.basis;
+  signalResult.hidden = false;
 }
-function normalizedTask(value) {
+function normalizedTask(value, fallbackId) {
   if (!value || typeof value !== 'object') return null;
   if (typeof value.taskName !== 'string' || !value.taskName.trim() || typeof value.deadline !== 'string') return null;
-  if (!Number.isFinite(new Date(value.deadline).getTime()) || validAverage(String(value.averageHours)) === null) return null;
+  if (!Number.isFinite(new Date(value.deadline).getTime()) || validHours(String(value.averageHours)) === null) return null;
   const progress = Number(value.progress);
   if (!Number.isInteger(progress) || progress < 0 || progress > 100) return null;
   const sessions = Array.isArray(value.sessions) ? value.sessions.filter(session =>
     session && Number.isFinite(session.start) && Number.isFinite(session.end) && session.end > session.start
   ) : [];
   const runningStart = Number.isFinite(value.runningStart) && value.runningStart > 0 && value.runningStart <= Date.now() ? value.runningStart : null;
-  return { taskName: value.taskName.trim(), deadline: value.deadline, averageHours: Number(value.averageHours), progress, sessions, runningStart };
+  return { id: typeof value.id === 'string' && value.id ? value.id : fallbackId, taskName: value.taskName.trim(), deadline: value.deadline, averageHours: Number(value.averageHours), progress, sessions, runningStart };
+}
+function showForm(item) {
+  editingId = item ? item.id : null;
+  taskInput.value = item ? item.taskName : '';
+  deadlineInput.value = item ? item.deadline : '';
+  averageInput.value = item ? String(item.averageHours) : '';
+  element('task-heading').textContent = item ? '과제 설정 수정' : '새 과제 추가';
+  element('save-task-label').textContent = item ? '설정 저장하기' : '과제 추가하기';
+  clearErrors();
+}
+function selectTask(id) {
+  selectedId = id;
+  task = tasks.find(item => item.id === id) || null;
+  showForm(task);
+  if (task) progressInput.value = String(task.progress);
+  saveState();
+  render();
+  if (task) showDashboardNotice('선택한 과제의 최신 상황을 보여드려요.');
 }
 function restore() {
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch { /* Invalid saved data. */ }
-  task = normalizedTask(saved);
-  if (!task) {
+  if (saved && typeof saved === 'object' && Array.isArray(saved.tasks)) {
+    totalHours = validHours(String(saved.totalHours));
+    tasks = saved.tasks.map((item, index) => normalizedTask(item, 'saved-' + index)).filter(Boolean);
+    selectedId = tasks.some(item => item.id === saved.selectedId) ? saved.selectedId : (tasks[0]?.id || null);
+  } else {
     let old = null;
-    try { old = JSON.parse(localStorage.getItem(OLD_STORAGE_KEY)); } catch { /* Invalid old data. */ }
-    if (old && typeof old.taskName === 'string' && typeof old.deadline === 'string' && typeof old.averageHours === 'string') {
-      task = normalizedTask({ taskName: old.taskName, deadline: old.deadline, averageHours: old.averageHours, progress: 0, sessions: [], runningStart: null });
-      if (task) { writeTask(); showNotice('이전 과제 설정을 가져왔어요. 예전의 필요 시간 값은 사용하지 않습니다.'); }
+    try { old = JSON.parse(localStorage.getItem(OLD_TASK_KEY)); } catch { /* Invalid saved data. */ }
+    let migrated = normalizedTask(old, 'legacy-task');
+    if (!migrated) {
+      try { old = JSON.parse(localStorage.getItem(OLDEST_TASK_KEY)); } catch { /* Invalid old data. */ }
+      if (old && typeof old.taskName === 'string' && typeof old.deadline === 'string' && typeof old.averageHours === 'string') {
+        migrated = normalizedTask({ taskName: old.taskName, deadline: old.deadline, averageHours: old.averageHours, progress: 0, sessions: [], runningStart: null }, 'legacy-task');
+      }
+    }
+    if (migrated) {
+      tasks = [migrated];
+      totalHours = migrated.averageHours;
+      selectedId = migrated.id;
+      saveState();
+      showNotice('이전 과제와 기록을 가져왔어요. 전체 하루 시간은 기존 과제 배정 시간으로 시작합니다.');
     }
   }
-  if (!task) return;
-  taskInput.value = task.taskName;
-  deadlineInput.value = task.deadline;
-  averageInput.value = String(task.averageHours);
-  progressInput.value = String(task.progress);
-  clearButton.hidden = false;
+  totalInput.value = totalHours === null ? '' : String(totalHours);
+  task = tasks.find(item => item.id === selectedId) || null;
+  showForm(task);
+  if (task) {
+    progressInput.value = String(task.progress);
+    showDashboardNotice('저장된 과제를 불러왔어요. 남은 시간은 현재 시각으로 다시 계산했습니다.');
+  }
   render();
-  showDashboardNotice('저장된 과제를 불러왔어요. 남은 시간은 현재 시각으로 다시 계산했습니다.');
 }
+capacityForm.addEventListener('submit', event => {
+  event.preventDefault();
+  const value = validHours(totalInput.value);
+  if (value === null) { setError(totalInput, '전체 시간은 0~24시간에서 30분 단위로 입력해 주세요.'); totalInput.focus(); return; }
+  if (allocatedHours() > value) { setError(totalInput, '과제별 배정 합계 ' + formatHours(allocatedHours()) + '보다 적어요. 먼저 배정 시간을 줄여 주세요.'); totalInput.focus(); return; }
+  setError(totalInput, '');
+  totalHours = value;
+  saveState();
+  showNotice('하루 전체 공부 가능 시간을 저장했어요.');
+  render();
+});
+totalInput.addEventListener('input', () => setError(totalInput, ''));
 form.addEventListener('input', event => {
   if (event.target instanceof HTMLInputElement) {
     setError(event.target, '');
     errorSummary.hidden = true;
-    if (task) {
-      element('dashboard-notice').hidden = true;
-      showNotice('설정을 바꿨다면 과제 확인하기를 눌러 반영해 주세요.');
-    }
+    element('dashboard-notice').hidden = true;
   }
 });
 form.addEventListener('submit', event => {
   event.preventDefault();
   clearErrors();
+  if (totalHours === null) {
+    setError(totalInput, '먼저 하루 전체 공부 가능 시간을 저장해 주세요.');
+    totalInput.focus();
+    return;
+  }
   const now = new Date();
   const name = taskInput.value.trim();
   const status = validDeadline(deadlineInput.value, now);
-  const average = validAverage(averageInput.value);
+  const average = validHours(averageInput.value);
   let first = null;
   function fail(input, message) { setError(input, message); if (!first) first = input; }
   if (!name) fail(taskInput, '과제명을 입력해 주세요.');
   if (status.error) fail(deadlineInput, status.error);
   if (average === null) fail(averageInput, '0~24시간을 30분 단위로 입력해 주세요.');
+  if (average !== null && allocatedHours(editingId) + average > totalHours) fail(averageInput, '배정 합계가 전체 ' + formatHours(totalHours) + '을 넘어요. 다른 과제 배정을 줄이거나 전체 시간을 늘려 주세요.');
+  if (tasks.some(item => item.id !== editingId && item.taskName.toLowerCase() === name.toLowerCase())) fail(taskInput, '같은 이름의 과제가 이미 있어요.');
   if (first) {
     errorSummary.textContent = '입력을 확인해 주세요. 오류가 있는 항목으로 이동합니다.';
     errorSummary.hidden = false;
     first.focus();
     return;
   }
-  if (task && task.taskName !== name && (task.sessions.length || task.progress > 0) && !window.confirm('다른 과제로 바꾸면 이전 공부 기록과 진행률이 지워집니다. 계속할까요?')) return;
-  const preserve = task && task.taskName === name;
-  task = { taskName: name, deadline: deadlineInput.value, averageHours: average, progress: preserve ? task.progress : 0, sessions: preserve ? task.sessions : [], runningStart: preserve ? task.runningStart : null };
+  const existing = tasks.find(item => item.id === editingId);
+  if (existing) {
+    existing.taskName = name;
+    existing.deadline = deadlineInput.value;
+    existing.averageHours = average;
+    selectedId = existing.id;
+  } else {
+    const added = { id: newId(), taskName: name, deadline: deadlineInput.value, averageHours: average, progress: 0, sessions: [], runningStart: null };
+    tasks.push(added);
+    selectedId = added.id;
+    editingId = added.id;
+  }
+  task = tasks.find(item => item.id === selectedId);
   progressInput.value = String(task.progress);
-  const saved = writeTask();
+  const saved = saveState();
   notice.hidden = true;
   render();
   showDashboardNotice(saved ? '과제 설정을 저장하고 현재 상황을 다시 계산했어요.' : '현재 상황을 계산했지만 이 브라우저에 저장하지 못했어요.');
   dashboard.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
+addButton.addEventListener('click', () => {
+  showForm(null);
+  showNotice('새 과제 정보를 입력해 주세요. 기존 과제와 기록은 그대로 남아 있습니다.');
+  form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
 toggleButton.addEventListener('click', () => {
   if (!task) return;
   const now = Date.now();
   if (task.runningStart === null) {
+    const other = tasks.find(item => item.id !== task.id && item.runningStart !== null);
+    if (other) { showDashboardNotice(other.taskName + '의 공부 시간이 기록 중이에요. 먼저 그 과제에서 공부 종료를 눌러 주세요.'); return; }
     if (now >= new Date(task.deadline).getTime() || task.progress === 100) return;
     task.runningStart = now;
-    showNotice('공부 시간을 기록하고 있어요. 끝나면 공부 종료를 누르세요.');
   } else {
     const end = Math.min(now, new Date(task.deadline).getTime());
     if (end > task.runningStart) task.sessions.push({ start: task.runningStart, end });
     task.runningStart = null;
-    showNotice('공부 시간을 저장했어요. 진행률도 갱신해 주세요.');
   }
-  writeTask();
+  saveState();
   render();
   showDashboardNotice(task.runningStart === null ? '공부 시간을 저장했어요. 진행률도 갱신해 주세요.' : '공부 시간 기록을 시작했어요. 끝나면 공부 종료를 누르세요.');
 });
 undoButton.addEventListener('click', () => {
   if (!task || task.runningStart !== null || !task.sessions.length) return;
   task.sessions.pop();
-  writeTask();
-  showNotice('마지막 공부 기록을 취소했어요.');
+  saveState();
   render();
   showDashboardNotice('마지막 공부 기록을 취소했어요.');
 });
@@ -286,24 +410,21 @@ saveProgressButton.addEventListener('click', () => {
   }
   setError(progressInput, '');
   task.progress = progress;
-  writeTask();
-  showNotice('진행률을 저장했어요.');
+  saveState();
   render();
-  showDashboardNotice('진행률 ' + progress + '%를 저장하고 신호를 다시 계산했어요.');
+  showDashboardNotice('진행률 ' + progress + '%를 저장했어요.' + (signalFor(task, Date.now()).signal === 'unknown' ? '' : ' 신호를 갱신했어요.'));
 });
 progressInput.addEventListener('input', () => setError(progressInput, ''));
 clearButton.addEventListener('click', () => {
-  if (!window.confirm('저장된 과제와 모든 공부 기록을 지울까요?')) return;
-  try { localStorage.removeItem(STORAGE_KEY); localStorage.removeItem(OLD_STORAGE_KEY); } catch { /* Storage may be unavailable. */ }
-  task = null;
-  form.reset();
-  progressInput.value = '0';
-  clearErrors();
-  dashboard.hidden = true;
-  signalResult.hidden = true;
-  element('dashboard-notice').hidden = true;
-  clearButton.hidden = true;
-  showNotice('저장된 과제와 기록을 지웠어요.');
+  if (!task || !window.confirm(task.taskName + '과 모든 공부 기록을 삭제할까요?')) return;
+  tasks = tasks.filter(item => item.id !== task.id);
+  selectedId = tasks[0]?.id || null;
+  task = tasks.find(item => item.id === selectedId) || null;
+  showForm(task);
+  progressInput.value = task ? String(task.progress) : '0';
+  saveState();
+  render();
+  showNotice('선택한 과제와 기록을 삭제했어요.');
 });
 restore();
 setInterval(render, 1000);
