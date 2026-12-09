@@ -6,7 +6,8 @@
   <meta name="description" content="과제 마감까지 남은 시간과 공부 기록·진행률을 함께 확인하세요.">
   <title>과제 신호등 | Deadline Signal</title>
   <link rel="stylesheet" href="css/style.css?v=20261207-9">
-  <script src="js/app.js?v=20261208-10" defer></script>
+  <script src="js/calendar.js?v=20261208-1" defer></script>
+  <script src="js/app.js?v=20261208-11" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -47,6 +48,7 @@
         <p id="availability-basis" class="result-basis"></p>
         <div class="study-controls"><h3>공부 시간 기록</h3><p id="timer-display" class="timer-display">00:00:00</p><button type="button" id="timer-toggle" class="primary-button">공부 시작</button><button type="button" id="undo-session" class="secondary-button" hidden>마지막 기록 취소</button><p class="field-help">시작 후 앱을 닫아도 시간은 계속 흐릅니다. 공부를 멈출 때 종료를 누르고, 깜빡했다면 마지막 기록을 취소하세요.</p></div>
         <div class="progress-controls"><h3>과제 진행률 갱신</h3><label for="progress-input">현재 완료한 정도</label><div class="input-unit"><input id="progress-input" type="number" inputmode="numeric" min="0" max="100" step="1" value="0" aria-describedby="progress-help progress-input-error"><span aria-hidden="true">%</span></div><p id="progress-help" class="field-help">공부를 마친 뒤 스스로 확인한 진행률을 적으세요. 주관적인 값이라 결과도 추정입니다.</p><p class="field-error" id="progress-input-error" hidden></p><button type="button" id="save-progress" class="secondary-button">진행률 저장</button></div>
+        <div class="calendar-controls"><h3>아이폰 캘린더 마감 알림</h3><p class="field-help">선택한 과제의 마감 일정 파일(.ics)을 만듭니다. 24시간 전·1시간 전·마감 시각 알림을 담고, 이미 지난 알림 시각은 제외합니다. 파일을 캘린더에 직접 가져와야 알림이 설정됩니다.</p><button type="button" id="calendar-export" class="secondary-button">마감 일정 파일 받기</button><p id="calendar-status" class="change-notice" role="status" hidden></p><p class="field-help">파일에는 과제명과 마감만 담깁니다. 앱에서 외부로 보내지 않지만, iCloud 등과 동기화하는 캘린더를 선택하면 해당 서비스에 저장될 수 있어요. 마감을 바꾸거나 과제를 삭제해도 가져온 일정은 자동으로 바뀌지 않습니다. 기존 일정을 직접 수정·삭제하세요. 아이폰에서 파일 가져오기가 안 되면 캘린더 앱에서 같은 시각의 일정을 직접 만들고 알림을 설정하세요.</p></div>
       </section>
 
       <section id="signal-result" class="result card" aria-labelledby="signal-heading" hidden>
@@ -55,7 +57,7 @@
         <div class="result-visual"><div class="traffic-light" aria-hidden="true"><span class="lamp lamp-red"></span><span class="lamp lamp-yellow"></span><span class="lamp lamp-green"></span></div><div class="signal-text"><strong id="projected-needed"></strong><p id="signal-guidance"></p></div></div>
         <p id="signal-basis" class="result-basis"></p><p class="result-disclaimer">기록한 공부 시간과 직접 입력한 진행률로 계산한 추정치예요. 진행 속도가 달라지거나 과제 난도가 바뀌면 결과도 달라집니다. 실제 제출 완료를 보장하지 않습니다.</p>
       </section>
-      <p class="footer-note">과제와 기록은 이 브라우저에만 저장됩니다. 서버로 전송되지 않으며 다른 기기와 동기화되지 않습니다. 앱을 닫은 뒤 푸시 알림은 아직 지원하지 않습니다.</p>
+      <p class="footer-note">과제와 기록은 이 브라우저에만 저장됩니다. 서버로 전송되지 않으며 다른 기기와 동기화되지 않습니다. 앱을 닫은 뒤의 실시간 신호 변화 푸시는 지원하지 않습니다. 캘린더에 직접 추가한 고정 마감 알림은 별개입니다.</p>
     </main>
   </div>
   <script>

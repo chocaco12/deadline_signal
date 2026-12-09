@@ -13,6 +13,7 @@ const clearButton = document.querySelector('#clear-saved');
 const toggleButton = document.querySelector('#timer-toggle');
 const undoButton = document.querySelector('#undo-session');
 const saveProgressButton = document.querySelector('#save-progress');
+const calendarExportButton = document.querySelector('#calendar-export');
 const addButton = document.querySelector('#add-task');
 const taskList = document.querySelector('#task-list');
 
@@ -257,6 +258,7 @@ function normalizedTask(value, fallbackId) {
 }
 function showForm(item) {
   editingId = item ? item.id : null;
+  element('calendar-status').hidden = true;
   taskInput.value = item ? item.taskName : '';
   deadlineInput.value = item ? item.deadline : '';
   averageInput.value = item ? String(item.averageHours) : '';
@@ -414,6 +416,29 @@ saveProgressButton.addEventListener('click', () => {
   saveState();
   render();
   showDashboardNotice('진행률 ' + progress + '%를 저장했어요.' + (signalFor(task, Date.now()).signal === 'unknown' ? '' : ' 신호를 갱신했어요.'));
+});
+calendarExportButton.addEventListener('click', () => {
+  const status = element('calendar-status');
+  if (!task || new Date(task.deadline) <= new Date()) {
+    status.textContent = '미래 마감이 있는 과제를 선택해 주세요.';
+    status.hidden = false;
+    return;
+  }
+  try {
+    const content = window.deadlineSignalCalendar.createCalendarInvite(task);
+    const url = URL.createObjectURL(new Blob([content], { type: 'text/calendar;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'deadline-signal-' + task.deadline.replace(/[^0-9]/g, '') + '.ics';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    status.textContent = '일정 파일을 만들었어요. 아이폰에서 캘린더에 직접 추가하고 알림 시각을 확인해 주세요.';
+  } catch {
+    status.textContent = '일정 파일을 만들지 못했어요. 마감 시각을 확인하고 다시 시도해 주세요.';
+  }
+  status.hidden = false;
 });
 progressInput.addEventListener('input', () => setError(progressInput, ''));
 clearButton.addEventListener('click', () => {

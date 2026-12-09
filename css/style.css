@@ -26,7 +26,7 @@ h3{margin:0 0 8px;font-size:14px}
 .metric-grid span{color:#64748b;font-size:10px}
 .metric-grid strong{margin-top:5px;font-size:17px;letter-spacing:-.03em;overflow-wrap:anywhere}
 .urgency{margin-top:8px;color:#475569;font-size:12px}
-.study-controls,.progress-controls{margin-top:18px;padding-top:16px;border-top:1px solid #e2e8f0}
+.study-controls,.progress-controls,.calendar-controls{margin-top:18px;padding-top:16px;border-top:1px solid #e2e8f0}
 .timer-display{margin:4px 0 12px;font-variant-numeric:tabular-nums;font-size:28px;font-weight:800;letter-spacing:.03em}
 .progress-controls label{display:block;margin-bottom:6px;color:#334155;font-size:12px;font-weight:700}
 .progress-controls .input-unit{margin-bottom:7px}
