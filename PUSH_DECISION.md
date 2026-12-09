@@ -2,7 +2,7 @@
 
 **현재 결정(2026-12-08): 외부 저장 사용 안 함.** 사용자는 앱을 닫은 뒤에도 알림이 필요하다고 명시했고, 별도 서비스에 과제 상태와 푸시 구독 정보를 저장하는 방식은 원하지 않는다고 답했다. 현재 GitHub Pages 앱은 설정·기록을 브라우저 `localStorage`에만 보관하므로 닫힌 뒤 서버가 과제 상태를 알거나 알림을 발송할 수 없다. 아이폰 웹 푸시는 발송 서버가 구독 정보를 보관하고 푸시를 보내야 한다. 따라서 **현재 제약에서는 REQ-12의 실시간 웹 푸시를 구현하지 않는다.** [Apple Web Push 설명](https://developer.apple.com/documentation/usernotifications/sending-web-push-notifications-in-web-apps-and-browsers)
 
-**대안 제안·사용자 결정 대기:** 기기 캘린더에 마감 시각 기준 알림을 추가하는 방법을 검토한다. 이 방법은 앱이 닫혀도 캘린더가 알림을 맡지만, 앱 안의 공부 기록·진행률에 따라 빨간 신호로 바뀌는 순간을 자동으로 감지하지 못한다. 아이폰에서 `.ics` 가져오기는 Apple 문서상 Mail에서 가능하다. 실제 파일 전달·가져오기·알림 수신은 기기 시험 전까지 미확인이다. 선택한 캘린더가 iCloud 등과 동기화되면 캘린더 제공자에게 정보가 저장될 수 있으므로 가져오기 전에 저장 위치를 확인해야 한다. [Apple iPhone 캘린더 안내](https://support.apple.com/guide/iphone/set-up-mail-contacts-and-calendar-accounts-ipha0d932e96/ios)
+**채택한 대안(2026-12-08):** 사용자가 아이폰 캘린더의 마감 알림을 선택했다. 앱이 기기 안에서 `.ics` 일정 파일을 만들고 사용자가 캘린더에 직접 가져오는 방식이다. 앱이 닫혀도 캘린더가 고정 시각 알림을 맡지만, 공부 기록·진행률에 따라 빨간 신호로 바뀌는 순간을 자동 감지하지 못한다. 아이폰에서 `.ics` 가져오기는 Apple 문서상 Mail에서 가능하다. Mail을 이용하면 파일이 메일 서비스에 전송될 수 있으므로 앱에서는 이를 필수 경로로 안내하지 않는다. 실제 아이폰의 파일 가져오기·알림 수신은 기기 시험 전까지 미확인이다. 선택한 캘린더가 iCloud 등과 동기화되면 캘린더 제공자에게 정보가 저장될 수 있으므로 가져오기 전에 저장 위치를 확인해야 한다. [Apple iPhone 캘린더 안내](https://support.apple.com/guide/iphone/set-up-mail-contacts-and-calendar-accounts-ipha0d932e96/ios)
 
 ## 이전 검토안: GitHub Pages + Cloudflare Workers/D1 (사용자 선택으로 진행하지 않음)
 
